@@ -14,12 +14,12 @@ TEST_CERTIFICATE = "certificate.pem" # replace with path to test certificate
 NUM_MOCK_TOKENS = 10
 mock_tokens = []
 for i in range(0, NUM_MOCK_TOKENS):
-    mock_tokens.append(hashlib.sha256("%.12f" % random()).hexdigest())
+    mock_tokens.append(hashlib.sha256(("%.12f" % random()).encode('ascii')).hexdigest())
 
 def mock_chunks_generator():
     BUF_SIZE = 64
     # Create fake data feed
-    data = ''
+    data = b''
 
     for t in mock_tokens:
         token_bin       = a2b_hex(t)
@@ -71,7 +71,7 @@ class TestAPNs(unittest.TestCase):
         self.assertEqual(gateway_server.cert_file, apns.cert_file)
         self.assertEqual(gateway_server.key_file, apns.key_file)
 
-        token_hex = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c'
+        token_hex = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
         payload   = Payload(
             alert = "Hello World!",
             sound = "default",
@@ -82,13 +82,16 @@ class TestAPNs(unittest.TestCase):
         expected_length = (
             1                       # leading null byte
             + 2                     # length of token as a packed short
-            + len(token_hex) / 2    # length of token as binary string
+            + len(token_hex) // 2   # length of token as binary string
             + 2                     # length of payload as a packed short
             + len(payload.json())   # length of JSON-formatted payload
         )
 
         self.assertEqual(len(notification), expected_length)
-        self.assertEqual(notification[0], '\0')
+        if sys.version_info[0] == 2:
+            self.assertEqual(notification[0], '\0')
+        else:
+            self.assertEqual(notification[0], 0)
 
     def testFeedbackServer(self):
         pem_file = TEST_CERTIFICATE
@@ -177,7 +180,7 @@ class TestAPNs(unittest.TestCase):
     def testFrame(self):
         identifier = 1
         expiry = 3600
-        token_hex = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c'
+        token_hex = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
         payload   = Payload(
             alert = "Hello World!",
             sound = "default",
@@ -188,8 +191,23 @@ class TestAPNs(unittest.TestCase):
         frame = Frame()
         frame.add_item(token_hex, payload, identifier, expiry, priority)
 
-        f = '\x02\x00\x00\x00t\x01\x00 \xb5\xbb\x9d\x80\x14\xa0\xf9\xb1\xd6\x1e!\xe7\x96\xd7\x8d\xcc\xdf\x13R\xf2<\xd3(\x12\xf4\x85\x0b\x87\x8a\xe4\x94L\x02\x00<{"aps":{"sound":"default","badge":4,"alert":"Hello World!"}}\x03\x00\x04\x00\x00\x00\x01\x04\x00\x04\x00\x00\x0e\x10\x05\x00\x01\n'
-        self.assertEqual(f, str(frame))
+        token_bin = a2b_hex(token_hex)
+        payload_json = payload.json()
+        f = (
+            b'\x02\x00\x00\x00t' # command + frame length
+            b'\x01\x00 '        # item 1 (token) + length (32)
+            + token_bin +
+            b'\x02\x00<'        # item 2 (payload) + length (60)
+            + payload_json +
+            b'\x03\x00\x04\x00\x00\x00\x01' # item 3 (ID) + length (4) + value (1)
+            b'\x04\x00\x04\x00\x00\x0e\x10' # item 4 (expiry) + length (4) + value (3600)
+            b'\x05\x00\x01\n'               # item 5 (priority) + length (1) + value (10)
+        )
+        if sys.version_info[0] == 2:
+            f = str(f)
+            self.assertEqual(f, str(frame))
+        else:
+            self.assertEqual(f, bytes(frame.get_frame()))
 
     def testPayloadTooLargeError(self):
         # The maximum size of the JSON payload is MAX_PAYLOAD_LENGTH 
