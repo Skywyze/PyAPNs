@@ -18,7 +18,7 @@ from apns import APNs, Frame, Payload
 apns = APNs(use_sandbox=True, cert_file='cert.pem', key_file='key.pem')
 
 # Send a notification
-token_hex = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b87'
+token_hex = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
 payload = Payload(alert="Hello World!", sound="default", badge=1)
 apns.gateway_server.send_notification(token_hex, payload)
 
@@ -27,7 +27,7 @@ frame = Frame()
 identifier = 1
 expiry = time.time()+3600
 priority = 10
-frame.add_item('b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b87', payload, identifier, expiry, priority)
+frame.add_item('00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', payload, identifier, expiry, priority)
 apns.gateway_server.send_notification_multiple(frame)
 ```
 
@@ -65,7 +65,7 @@ apns_enhanced = APNs(use_sandbox=True, cert_file='apns.pem', enhanced=True)
 
 Send a notification. note that `identifer` is the information to indicate which message has error in error-response payload.
 ```python
-token_hex = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b87'
+token_hex = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
 payload = Payload(alert="Hello World!", sound="default", badge=1)
 identifier = random.getrandbits(32)
 apns_enhanced.gateway_server.send_notification(token_hex, payload, identifier=identifier)
