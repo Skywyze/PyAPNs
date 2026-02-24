@@ -203,7 +203,7 @@ class APNsConnection(object):
                 break
             except timeout:
                 pass
-            except:
+            except Exception:
                 raise
 
         if self.enhanced:
