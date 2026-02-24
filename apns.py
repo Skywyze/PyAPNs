@@ -432,20 +432,13 @@ class FeedbackConnection(APNsConnection):
         A generator that yields (token_hex, fail_time) pairs retrieved from
         the APNs feedback server
         """
-        buff = b''
+        buff = bytearray()
         for chunk in self._chunks():
-            buff += chunk
-
-            # Quit if there's no more data to read
-            if not buff:
+            if not chunk:
                 break
+            buff.extend(chunk)
 
-            # Sanity check: after a socket read we should always have at least
-            # 6 bytes in the buffer
-            if len(buff) < 6:
-                break
-
-            while len(buff) > 6:
+            while len(buff) >= 6:
                 token_length = APNs.unpacked_ushort_big_endian(buff[4:6])
                 bytes_to_read = 6 + token_length
                 if len(buff) >= bytes_to_read:
@@ -458,7 +451,7 @@ class FeedbackConnection(APNsConnection):
                     yield (token, fail_time)
 
                     # Remove data for current token from buffer
-                    buff = buff[bytes_to_read:]
+                    del buff[:bytes_to_read]
                 else:
                     # break out of inner while loop - i.e. go and fetch
                     # some more data and append to buffer
